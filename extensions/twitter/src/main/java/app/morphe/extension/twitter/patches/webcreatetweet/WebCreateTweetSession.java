@@ -58,13 +58,17 @@ final class WebCreateTweetSession {
     }
 
     private static String readCookies() {
-        CookieManager manager = CookieManager.getInstance();
-        StringBuilder all = new StringBuilder();
-        appendCookie(all, manager.getCookie("https://x.com"));
-        appendCookie(all, manager.getCookie("https://twitter.com"));
-        appendCookie(all, manager.getCookie("https://api.x.com"));
-        appendCookie(all, manager.getCookie("https://api.twitter.com"));
-        return all.toString();
+        try {
+            CookieManager manager = CookieManager.getInstance();
+            StringBuilder all = new StringBuilder();
+            appendCookie(all, manager.getCookie("https://x.com"));
+            appendCookie(all, manager.getCookie("https://twitter.com"));
+            appendCookie(all, manager.getCookie("https://api.x.com"));
+            appendCookie(all, manager.getCookie("https://api.twitter.com"));
+            return all.toString();
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static void appendCookie(StringBuilder all, String cookie) {

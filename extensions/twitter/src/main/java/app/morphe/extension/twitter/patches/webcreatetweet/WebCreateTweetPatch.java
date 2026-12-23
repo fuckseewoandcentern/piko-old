@@ -42,9 +42,11 @@ public final class WebCreateTweetPatch {
     private WebCreateTweetPatch() {}
 
     static Request rewrite(Request request) {
+        if (request == null) return null;
         HttpUrl url = request.url();
+        if (url == null) return null;
         String path = url.encodedPath();
-        if (!isCreateTweetPath(path)) return null;
+        if (path == null || !isCreateTweetPath(path)) return null;
         if (url.host().equals("x.com") && path.startsWith("/i/api/") && request.header("x-client-transaction-id") != null) {
             return null;
         }
@@ -110,10 +112,20 @@ public final class WebCreateTweetPatch {
     }
 
     private static void toast(String message) {
-        long now = System.currentTimeMillis();
-        if (now - lastToastAt < 30000) return;
-        lastToastAt = now;
-        new Handler(Looper.getMainLooper()).post(() ->
-                Toast.makeText(Utils.getContext(), message, Toast.LENGTH_LONG).show());
+        try {
+            long now = System.currentTimeMillis();
+            if (now - lastToastAt < 30000) return;
+            lastToastAt = now;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    android.content.Context context = Utils.getContext();
+                    if (context != null) Toast.makeText(context, message, Toast.LENGTH_LONG).show();
+                } catch (Throwable ignored) {
+                    // Startup can reach a request before the application context exists.
+                }
+            });
+        } catch (Throwable ignored) {
+            // A missing looper must not fail the request.
+        }
     }
 }
