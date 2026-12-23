@@ -312,7 +312,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Show poll results](#show-poll-results) | Adds an option to show poll results without voting |  |
 | [Show post source label](#show-post-source-label) | Source label will be shown only on public posts |  |
 | [Show sensitive media](#show-sensitive-media) |  |  |
-| [Spoof client version](#spoof-client-version) | Reports a newer app version to XChat's servers, which refuse old versions with "Update Required" (ClientRequiresUpdate). The rest of the app keeps reporting its real version. | • Reported version name<br>• Reported version code |
+| [Spoof client version](#spoof-client-version) | Reports a newer app version for the whole client, so servers that refuse old versions see the reported version on every request. | • Reported version name<br>• Reported version code |
 | [Support external downloader](#support-external-downloader) |  |  |
 
 </details>
