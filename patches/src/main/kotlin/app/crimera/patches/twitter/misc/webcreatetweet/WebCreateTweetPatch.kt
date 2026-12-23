@@ -16,11 +16,12 @@ import app.morphe.patcher.patch.patch
 
 private const val INTERCEPTOR = "$PATCHES_DESCRIPTOR/webcreatetweet/WebCreateTweetInterceptor;"
 
-private object OkHttpClientBuildFingerprint : Fingerprint(
-    definingClass = "Lokhttp3/OkHttpClient\$Builder;",
-    name = "build",
-    returnType = "Lokhttp3/OkHttpClient;",
-    parameters = listOf(),
+// Every client, including Builder.build() and the no-arg constructor, goes through this constructor.
+// The builder is p1, so the hook does not need a free local register.
+private object OkHttpClientConstructorFingerprint : Fingerprint(
+    definingClass = "Lokhttp3/OkHttpClient;",
+    name = "<init>",
+    parameters = listOf("Lokhttp3/OkHttpClient\$Builder;"),
 )
 
 @Suppress("unused")
@@ -34,14 +35,9 @@ val webCreateTweetPatch =
         dependsOn(sharedExtensionPatch, checkCompatibilityPatch)
 
         execute {
-            // Builder.build() has one local register, which is free at the start of the method.
-            OkHttpClientBuildFingerprint.method.addInstructions(
+            OkHttpClientConstructorFingerprint.method.addInstructions(
                 0,
-                """
-                new-instance v0, $INTERCEPTOR
-                invoke-direct {v0}, $INTERCEPTOR-><init>()V
-                invoke-virtual {p0, v0}, Lokhttp3/OkHttpClient${'$'}Builder;->addInterceptor(Lokhttp3/Interceptor;)Lokhttp3/OkHttpClient${'$'}Builder;
-                """,
+                "invoke-static { p1 }, $INTERCEPTOR->install(Lokhttp3/OkHttpClient\$Builder;)V",
             )
         }
     }
