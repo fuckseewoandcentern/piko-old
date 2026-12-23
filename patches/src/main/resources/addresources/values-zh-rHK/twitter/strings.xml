@@ -96,6 +96,11 @@
     <string name="piko_pref_top_people_search_desc">隱藏搜尋結果熱門中的人物</string>
     <!-- Misc Settings -->
     <string name="piko_title_misc">其他</string>
+    <string name="piko_pref_reply_in_webview">使用網頁回覆</string>
+    <string name="piko_pref_reply_in_webview_desc">回覆時開啟 x.com 網頁編輯器</string>
+    <string name="piko_reply_sent">回覆已送出</string>
+    <string name="piko_reply_open">開啟</string>
+    <string name="piko_reply_dismiss">關閉</string>
     <string name="piko_pref_hide_fab">隱藏發推按鈕</string>
     <string name="piko_pref_hide_fab_menu">隱藏發推按鈕選單</string>
     <string name="piko_pref_rec_users">隱藏推薦使用者</string>

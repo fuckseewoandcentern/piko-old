@@ -577,6 +577,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.replyInWebView) {
+            addPreference(category,
+                    helper.switchPreference(
+                            str("piko_pref_reply_in_webview"),
+                            str("piko_pref_reply_in_webview_desc"),
+                            Settings.MISC_REPLY_IN_WEBVIEW
+                    )
+            );
+        }
         if (SettingsStatus.enableFontMod) {
             addPreference(category,
                     helper.switchPreference(

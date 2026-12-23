@@ -142,6 +142,11 @@
     <string name="piko_block_redirecting_to_x_lite">阻止重定向到 X Lite</string>
     <string name="piko_pref_block_update_screen">屏蔽更新提示</string>
     <string name="piko_pref_block_update_screen_desc">阻止启动时显示“此应用已经过时”的更新提示</string>
+    <string name="piko_pref_reply_in_webview">使用网页回复</string>
+    <string name="piko_pref_reply_in_webview_desc">回复时打开 x.com 网页编辑器</string>
+    <string name="piko_reply_sent">回复已发送</string>
+    <string name="piko_reply_open">打开</string>
+    <string name="piko_reply_dismiss">关闭</string>
     <!-- Feature flags Settings -->
     <string name="piko_title_feature_flags">功能标志</string>
     <string name="piko_pref_feature_flags">新增功能标志</string>
