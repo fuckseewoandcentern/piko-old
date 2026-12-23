@@ -14,29 +14,26 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.intOption
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.returnEarly
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val EXTENSION_CLASS_DESCRIPTOR = "$PATCHES_DESCRIPTOR/clientversion/SpoofClientVersionPatch;"
 
-private object GraphQLOperationsFingerprint : Fingerprint(
-    definingClass = "Lcom/x/android/xchat/",
-    name = "name",
-    returnType = "Ljava/lang/String;",
-    parameters = listOf(),
-)
-
-// XChat requests go through the legacy header builder (com.twitter.network.h1).
+// Client headers are built by the legacy header builder (com.twitter.network on 11.69.0 and 12.19.1).
 private object LegacyClientHeaderBuilderFingerprint : Fingerprint(
     definingClass = "Lcom/twitter/network/",
     returnType = "V",
@@ -45,7 +42,7 @@ private object LegacyClientHeaderBuilderFingerprint : Fingerprint(
         string("User-Agent"),
         methodCall(name = "toString", location = InstructionLocation.MatchAfterWithin(2)),
         string("X-Twitter-Client-Version"),
-        string(packageMetadata.versionName, location = InstructionLocation.MatchAfterWithin(2)),
+        string(packageMetadata.versionName, location = InstructionLocation.MatchAfterWithin(4)),
     ),
 )
 
@@ -53,8 +50,8 @@ private object LegacyClientHeaderBuilderFingerprint : Fingerprint(
 val spoofClientVersionPatch =
     patch(
         name = "Spoof client version",
-        description = "Reports a newer app version to XChat's servers, which refuse old versions with " +
-            "\"Update Required\" (ClientRequiresUpdate). The rest of the app keeps reporting its real version.",
+        description = "Reports a newer app version for the whole client, so servers that refuse old versions " +
+            "see the reported version on every request.",
     ) {
         compatibleWith(COMPATIBILITY_X)
         category("Old patches")
@@ -64,7 +61,7 @@ val spoofClientVersionPatch =
             key = "spoofedVersion",
             default = "12.44.0-prod.01",
             title = "Reported version name",
-            description = "Version name XChat sees instead of the app's own.",
+            description = "Version name the client reports instead of the app's own.",
             required = true,
         )
 
@@ -72,13 +69,14 @@ val spoofClientVersionPatch =
             key = "spoofedVersionCode",
             default = 312440001,
             title = "Reported version code",
-            description = "Version code XChat sees. It must belong to the reported version name.",
+            description = "Version code the client reports. It must belong to the reported version name.",
             required = true,
         )
 
         execute {
             val version = spoofedVersion!!
             val versionCode = spoofedVersionCode!!
+            val realVersion = packageMetadata.versionName
 
             // 1. Extension values come from the patch options.
             Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = "version").method
@@ -86,35 +84,18 @@ val spoofClientVersionPatch =
             Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = "versionCode").method
                 .returnEarly(versionCode)
 
-            // 2. Retrieve XChat's GraphQL operations (sending messages, inbox, keys…) whose paths don't say "xchat".
-            val operations = sortedSetOf<String>()
-            val operationRegex = Regex("[A-Za-z]+")
-            GraphQLOperationsFingerprint.matchAll().forEach {
-                // All matched methods contain exactly two instructions: const-string and return-object.
-                val operation = ((it.originalMethod.implementation?.instructions?.first() as ReferenceInstruction).reference as StringReference).string
-                if (!operation.matches(operationRegex)) throw PatchException("Unexpected operation name $operation")
-                operations.add(operation)
-            }
-            if ("SendMessageCreateMutation" !in operations) throw PatchException("XChat operations not found ($operations)")
-            Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = "xchatOperations")
-                .method.returnEarly(operations.joinToString(","))
-
-            // 3. Spoof client version only for XChat requests.
+            // 2. Every request that goes through the legacy header builder reports the spoofed version.
             LegacyClientHeaderBuilderFingerprint.let {
                 it.method.apply {
                     // Insert from the bottom up so earlier indices stay valid.
 
                     // "X-Twitter-Client-Version" header
                     val versionIndex = it.instructionMatches.last().index
-                    val isXChatRegister = findFreeRegister(versionIndex + 1)
                     val versionRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
                     addInstructions(
                         versionIndex + 1,
                         """
-                        if-eqz v$isXChatRegister, :not_xchat
                         const-string v$versionRegister, "$version"
-                        :not_xchat
-                        nop
                         """
                     )
 
@@ -124,22 +105,71 @@ val spoofClientVersionPatch =
                     addInstructions(
                         userAgentMoveResultIndex + 1,
                         """
-                        if-eqz v$isXChatRegister, :not_xchat
                         invoke-static {v$userAgentRegister}, $EXTENSION_CLASS_DESCRIPTOR->userAgent(Ljava/lang/String;)Ljava/lang/String;
                         move-result-object v$userAgentRegister
-                        :not_xchat
-                        nop
-                        """
-                    )
-
-                    addInstructions(
-                        0,
-                        """
-                        invoke-static {p1}, $EXTENSION_CLASS_DESCRIPTOR->isXChatRequest(Ljava/net/URI;)Z
-                        move-result v$isXChatRegister
                         """
                     )
                 }
             }
+
+            // 3. The user agent builder and the other client-info getters report the same version.
+            var replacedVersionStrings = 0
+            var hookedUserAgents = 0
+            classDefForEach { classDef ->
+                if (classDef.type == "Lcom/twitter/app/settings/AboutActivity;") return@classDefForEach
+
+                val buildsUserAgent = classDef.methods.any { method ->
+                    method.implementation?.instructions?.any { instruction ->
+                        val string = ((instruction as? ReferenceInstruction)?.reference as? StringReference)?.string
+                        string == "TwitterAndroid" || string?.startsWith("/$realVersion (") == true
+                    } == true
+                }
+
+                classDef.methods.forEach methodLoop@{ method ->
+                    val implementation = method.implementation ?: return@methodLoop
+                    val mutableMethod by lazy {
+                        mutableClassDefBy(classDef.type).methods.first {
+                            it.name == method.name &&
+                                it.returnType == method.returnType &&
+                                it.parameterTypes == method.parameterTypes
+                        }
+                    }
+
+                    implementation.instructions.forEachIndexed { index, instruction ->
+                        if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) {
+                            return@forEachIndexed
+                        }
+                        val current = ((instruction as ReferenceInstruction).reference as StringReference).string
+                        val replacement = when (current) {
+                            realVersion -> version
+                            "/$realVersion (" -> "/$version ("
+                            else -> null
+                        } ?: return@forEachIndexed
+                        val register = (instruction as OneRegisterInstruction).registerA
+                        mutableMethod.replaceInstruction(index, "const-string v$register, \"$replacement\"")
+                        replacedVersionStrings++
+                    }
+
+                    if (buildsUserAgent && method.name == "toString" && method.returnType == "Ljava/lang/String;" && method.parameterTypes.isEmpty()) {
+                        mutableMethod.instructions.withIndex()
+                            .filter { it.value.opcode == Opcode.RETURN_OBJECT }
+                            .reversed()
+                            .forEach { (index, instruction) ->
+                                val register = (instruction as OneRegisterInstruction).registerA
+                                mutableMethod.addInstructions(
+                                    index,
+                                    """
+                                    invoke-static {v$register}, $EXTENSION_CLASS_DESCRIPTOR->userAgent(Ljava/lang/String;)Ljava/lang/String;
+                                    move-result-object v$register
+                                    """,
+                                )
+                            }
+                        hookedUserAgents++
+                    }
+                }
+            }
+
+            if (replacedVersionStrings == 0) throw PatchException("Client version strings not found")
+            if (hookedUserAgents == 0) throw PatchException("Legacy user agent builder not found")
         }
     }
