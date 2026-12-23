@@ -58,33 +58,37 @@ public final class WebReplyActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            String statusId = getIntent() != null ? getIntent().getStringExtra(EXTRA_STATUS_ID) : null;
+            if (statusId == null || statusId.isEmpty()) {
+                finish();
+                return;
+            }
 
-        String statusId = getIntent() != null ? getIntent().getStringExtra(EXTRA_STATUS_ID) : null;
-        if (statusId == null || statusId.isEmpty()) {
+            CookieManager cookies = CookieManager.getInstance();
+            cookies.setAcceptCookie(true);
+
+            webView = new WebView(this);
+            cookies.setAcceptThirdPartyCookies(webView, true);
+            WebSettings settings = webView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setDatabaseEnabled(true);
+            webView.setBackgroundColor(Color.WHITE);
+            webView.setWebViewClient(new ReplyClient());
+
+            FrameLayout root = new FrameLayout(this);
+            root.addView(
+                    webView,
+                    new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            setContentView(root);
+
+            webView.loadUrl("https://x.com/intent/tweet?in_reply_to=" + Uri.encode(statusId));
+        } catch (Throwable ignored) {
+            // A WebView failure must close this screen instead of taking down the client.
             finish();
-            return;
         }
-
-        CookieManager cookies = CookieManager.getInstance();
-        cookies.setAcceptCookie(true);
-
-        webView = new WebView(this);
-        cookies.setAcceptThirdPartyCookies(webView, true);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        webView.setBackgroundColor(Color.WHITE);
-        webView.setWebViewClient(new ReplyClient());
-
-        FrameLayout root = new FrameLayout(this);
-        root.addView(
-                webView,
-                new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        setContentView(root);
-
-        webView.loadUrl("https://x.com/intent/tweet?in_reply_to=" + Uri.encode(statusId));
     }
 
     @Override
