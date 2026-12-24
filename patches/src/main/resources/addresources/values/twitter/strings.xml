@@ -152,6 +152,11 @@
     <string name="piko_block_redirecting_to_x_lite">Block redirecting to X Lite</string>
     <string name="piko_pref_block_update_screen">Block update screen</string>
     <string name="piko_pref_block_update_screen_desc">Blocks the \'This app is out of date\' update screen from being shown on launch</string>
+    <string name="piko_pref_reply_in_webview">Reply in web view</string>
+    <string name="piko_pref_reply_in_webview_desc">Opens replies in the x.com web composer</string>
+    <string name="piko_reply_sent">Reply sent</string>
+    <string name="piko_reply_open">Open</string>
+    <string name="piko_reply_dismiss">Dismiss</string>
 
     <!-- Feature flags Settings -->
     <string name="piko_title_feature_flags">Feature flags</string>
